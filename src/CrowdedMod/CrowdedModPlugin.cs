@@ -5,7 +5,9 @@ using Reactor;
 using Reactor.Networking;
 using Reactor.Networking.Attributes;
 using Reactor.Utilities;
+using System;
 using System.Linq;
+using UnityEngine.SceneManagement;
 
 namespace CrowdedMod;
 
@@ -16,7 +18,7 @@ namespace CrowdedMod;
 [BepInDependency("gg.reactor.debugger", BepInDependency.DependencyFlags.SoftDependency)]
 public partial class CrowdedModPlugin : BasePlugin
 {
-    public const int MaxPlayers = 254; // allegedly. should stick to 127 tho
+    public const int MaxPlayers = 250; // allegedly. should stick to 127 tho
     public const int MaxImpostors = MaxPlayers / 2;
 
     public static bool ForceDisableFreeColor { get; set; } = false;
@@ -29,7 +31,13 @@ public partial class CrowdedModPlugin : BasePlugin
 
         Harmony.PatchAll();
 
-        RemoveVanillaServer();
+        SceneManager.add_sceneLoaded((Action<Scene, LoadSceneMode>)((scene, _) =>
+        {
+            if (scene.name == "MainMenu")
+            {
+                RemoveVanillaServer();
+            }
+        }));
     }
 
     public static void RemoveVanillaServer()

@@ -1,5 +1,6 @@
 using System.Linq;
 using AmongUs.GameOptions;
+using AmongUs.Data;
 using CrowdedMod.Net;
 using HarmonyLib;
 using Hazel;
@@ -73,18 +74,26 @@ internal static class GenericPatches
 
     // I did not find a use of this method, but still patching for future updates
     // maxExpectedPlayers is unknown, looks like server code tbh
-    [HarmonyPatch(typeof(GameOptionsData), nameof(GameOptionsData.AreInvalid))]
-    public static class InvalidOptionsPatches
+    [HarmonyPatch(typeof(HideNSeekGameOptionsV10), nameof(HideNSeekGameOptionsV10.AreInvalid))]
+    public static class InvalidHnSOptionsPatches
     {
-        public static bool Prefix(GameOptionsData __instance, [HarmonyArgument(0)] int maxExpectedPlayers)
-        {
-            return __instance.MaxPlayers > maxExpectedPlayers ||
-                   __instance.NumImpostors < 1 ||
-                   __instance.NumImpostors + 1 > maxExpectedPlayers / 2 ||
-                   __instance.KillDistance is < 0 or > 2 ||
-                   __instance.PlayerSpeedMod is <= 0f or > 3f;
-        }
+        public static bool Prefix(HideNSeekGameOptionsV10 __instance, [HarmonyArgument(0)] int maxExpectedPlayers)
+            => IsOptionValid(__instance.Cast<IGameOptions>(), maxExpectedPlayers);
     }
+
+    [HarmonyPatch(typeof(NormalGameOptionsV10), nameof(NormalGameOptionsV10.AreInvalid))]
+    public static class InvalidNormalOptionsPatches
+    {
+        public static bool Prefix(NormalGameOptionsV10 __instance, [HarmonyArgument(0)] int maxExpectedPlayers)
+            => IsOptionValid(__instance.Cast<IGameOptions>(), maxExpectedPlayers);
+    }
+
+    private static bool IsOptionValid(IGameOptions option, int maxExpectedPlayers)
+        => option.MaxPlayers > maxExpectedPlayers ||
+            option.NumImpostors < 1 ||
+            option.NumImpostors + 1 > maxExpectedPlayers / 2 ||
+            option.GetInt(Int32OptionNames.KillDistance) is < 0 or > 2 ||
+            option.GetFloat(FloatOptionNames.PlayerSpeedMod) is <= 0f or > 3f;
 
     [HarmonyPatch(typeof(GameStartManager), nameof(GameStartManager.Update))]
     public static class GameStartManagerUpdatePatch
@@ -147,7 +156,6 @@ internal static class GenericPatches
             {
                 client.LimboState = LimboStates.NotLimbo;
             }
-
             var writer = MessageWriter.Get(SendOption.Reliable);
             try
             {
@@ -167,6 +175,20 @@ internal static class GenericPatches
             }
 
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(CreateGameOptions), nameof(CreateGameOptions.Show))]
+    public static class CreateGameOptionsShowPatch
+    {
+        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
+        public static void Postfix(CreateGameOptions __instance)
+        {
+            var numberOption = __instance.gameObject.GetComponentInChildren<NumberOption>(true);
+            if (numberOption != null)
+            {
+                numberOption.ValidRange.max = CrowdedModPlugin.MaxPlayers;
+            }
         }
     }
 
@@ -229,28 +251,21 @@ internal static class GenericPatches
     [HarmonyPatch(typeof(GameManager), nameof(GameManager.Awake))]
     public static class GameManager_Awake
     {
+        [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         public static void Postfix(GameManager __instance)
         {
             foreach (var category in __instance.GameSettingsList.AllCategories)
             {
                 foreach (var option in category.AllGameSettings)
                 {
-                    if (option is IntGameSetting intOption && option.Title == StringNames.GameNumImpostors)
+                    var intOption = option.TryCast<IntGameSetting>();
+                    if (intOption != null && option.Title == StringNames.GameNumImpostors)
                     {
                         intOption.ValidRange = new IntRange(1, CrowdedModPlugin.MaxImpostors);
                         return;
                     }
                 }
             }
-        }
-    }
-
-    [HarmonyPatch(typeof(MainMenuManager), nameof(MainMenuManager.Start))]
-    public static class RemoveVanillaServerPatch
-    {
-        public static void Postfix()
-        {
-            CrowdedModPlugin.RemoveVanillaServer();
         }
     }
 }
