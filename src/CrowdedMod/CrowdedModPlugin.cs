@@ -12,11 +12,10 @@ namespace CrowdedMod;
 [BepInAutoPlugin("xyz.crowdedmods.crowdedmod")]
 [BepInProcess("Among Us.exe")]
 [BepInDependency(ReactorPlugin.Id)]
-[ReactorModFlags(ModFlags.RequireOnAllClients)]
 [BepInDependency("gg.reactor.debugger", BepInDependency.DependencyFlags.SoftDependency)]
 public partial class CrowdedModPlugin : BasePlugin
 {
-    public const int MaxPlayers = 254; // allegedly. should stick to 127 tho
+    public const int MaxPlayers = 255; // allegedly. should stick to 127 tho
     public const int MaxImpostors = MaxPlayers / 2;
 
     public static bool ForceDisableFreeColor { get; set; } = false;
